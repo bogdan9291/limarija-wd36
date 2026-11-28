@@ -97,7 +97,7 @@ function renderKupci(){
 }
 function openKupac(c){
   kcur=c?{...c}:{id:"",name:"",addr:"",phone:"",pib:"",email:"",_new:true};
-  $("kName").value=kcur.name;$("kAddr").value=kcur.addr||"";$("kPhone").value=kcur.phone||"";$("kPib").value=kcur.pib||"";$("kMail").value=kcur.email||"";
+  $("kName").value=kcur.name;$("kAddr").value=kcur.addr||"";$("kPhone").value=kcur.phone||"";$("kPib").value=kcur.pib||"";$("kMail").value=kcur.email||"";$("kOtpOdv").checked=!!kcur.otpOdv;
   $("kDel").classList.toggle("hide",!!kcur._new);$("kStatus").textContent="";
   $("kList").classList.add("hide");$("kDet").classList.remove("hide");renderKHist();kpDirty=false;renderKPrc();window.scrollTo(0,0);
 }
@@ -122,7 +122,7 @@ $("kHist").addEventListener("click",e=>{
 });
 $("kSave").onclick=async()=>{
   const S=$("kStatus"),name=$("kName").value.trim();if(!name){S.textContent="Unesi ime kupca.";return}
-  const d={name,addr:$("kAddr").value.trim(),phone:$("kPhone").value.trim(),pib:$("kPib").value.trim(),email:$("kMail").value.trim(),...(kcur.cene&&Object.keys(kcur.cene).length?{cene:kcur.cene}:kcur.cenaOd?{cenaOd:kcur.cenaOd}:{})},id=kcur._new?custId(name):kcur.id;
+  const d={name,addr:$("kAddr").value.trim(),phone:$("kPhone").value.trim(),pib:$("kPib").value.trim(),email:$("kMail").value.trim(),...($("kOtpOdv").checked?{otpOdv:true}:{}),...(kcur.cene&&Object.keys(kcur.cene).length?{cene:kcur.cene}:kcur.cenaOd?{cenaOd:kcur.cenaOd}:{})},id=kcur._new?custId(name):kcur.id;
   if(kcur._new&&customers.some(c=>c.id===id)){S.textContent="Kupac sa tim imenom već postoji.";return}
   try{
     if(!kcur._new&&nrm(kcur.name)!==nrm(name)&&custDocs(kcur.name).o.length+custDocs(kcur.name).p.length+custDocs(kcur.name).t.length){

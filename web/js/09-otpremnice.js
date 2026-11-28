@@ -3,9 +3,9 @@ const today=()=>new Date().toISOString().slice(0,10);
 function nextOtp(y){const n=otpr.filter(p=>p.year===y).map(p=>p.no);return(n.length?Math.max(...n):0)+1}
 const dzTxt=(d,jm)=>{const n=num(d);if(!n)return"";return n+(jm==="metar"?" m":jm==="m²"?" mm":"")};
 const qf=(q,jm)=>((jm==="komad"||jm==="set")&&Number.isInteger(q)?String(q):fmt(q))+" "+(jm||"m²");
-function aggLines(raw,wp){
+function aggLines(raw,wp,sep){ // sep: grupe iz naloga se ne spajaju čak ni kad imaju istu vrstu i boju (stavke u istoj grupi se i dalje sabiraju)
   const m=new Map();
-  raw.forEach(l=>{const k=[String(l.vrsta).trim().toLowerCase(),String(l.boja||"").toLowerCase(),l.jm,wp?cn(l):""].join("|");if(m.has(k))m.get(k).push(l);else m.set(k,[l])});
+  raw.forEach(l=>{const k=[String(l.vrsta).trim().toLowerCase(),String(l.boja||"").toLowerCase(),l.jm,wp?cn(l):"",sep?String(l.sid||""):""].join("|");if(m.has(k))m.get(k).push(l);else m.set(k,[l])});
   return [...m.values()].map(a=>{if(a.length===1)return a[0];const f=a[0];return{vrsta:f.vrsta,duzina:"",boja:f.boja,kom:a.reduce((t,l)=>t+num(l.kom),0),kolicina:r2(a.reduce((t,l)=>t+num(l.kolicina),0)),jm:f.jm,cena:f.cena}});
 }
 const delKey=l=>[nrm(l.vrsta),nrm(l.boja),l.jm||"m²"].join("|");
@@ -70,6 +70,8 @@ function openOtp(o){
   ocur.lines.forEach(l=>{if(!l.oid&&ocur.orderId)l.oid=ocur.orderId});
   $("oview").appendChild($("sheetbox"));
   $("oNo").value=ocur.no;$("oYr").value=ocur.year;$("oCust").value=ocur.customer;$("oAddr").value=ocur.addr||"";$("oPhone").value=ocur.phone||"";$("oPib").value=ocur.pib||"";$("oDate").value=ocur.date;$("oNote").value=ocur.note||"";
+  if(ocur._new&&ocur.odvojeno===undefined){const kc=typeof custBy==="function"?custBy(ocur.customer):null;ocur.odvojeno=!!(kc&&kc.otpOdv)} // podrazumevano iz kartice kupca
+  $("oSep").checked=!!ocur.odvojeno;
   $("oCene").value=ocur.cene?"1":"0";$("oCeneBox").classList.toggle("hide",ROLE!=="vlasnik");
   $("oNo").disabled=$("oYr").disabled=!ocur._new;$("oDel").classList.toggle("hide",!!ocur._new);$("ostatus").textContent="";
   show("ov");renderOtp();
@@ -131,7 +133,7 @@ function oSheet(){
   try{refreshIzvor();updateDeliv()}catch(e){}
   const C=otpC(),rate=otpRate(),fz=false,kup="pravno",R='style="text-align:right"'; /* cene na otpremnici su uvek bez PDV */
   const CG=C?'<colgroup><col style="width:44px"><col style="width:41%"><col style="width:9%"><col style="width:13%"><col style="width:16%"><col></colgroup>':'<colgroup><col style="width:44px"><col style="width:58%"><col style="width:14%"><col></colgroup>';
-  const vis=aggLines(ocur.lines.filter(l=>String(l.vrsta).trim()||num(l.kolicina)).map(l=>({...l,vrsta:String(l.vrsta).trim(),jm:l.jm||"m²"})),C);
+  const vis=aggLines(ocur.lines.filter(l=>String(l.vrsta).trim()||num(l.kolicina)).map(l=>({...l,vrsta:String(l.vrsta).trim(),jm:l.jm||"m²"})),C,!!ocur.odvojeno);
   const pl=l=>({cena:l.cena,m2:l.kolicina});
   const rows=vis.map((l,i)=>`<tr><td>${i+1}.</td><td>${esc(goodsName(l))}</td><td>${esc(l.jm||"m²")}</td><td>${fmt(num(l.kolicina))}</td>${C?`<td>${money(fz?priceVat(l,rate):cn(l))}</td><td>${money(lineAmt(pl(l),rate,kup))}</td>`:""}</tr>`).join("");
   const tq=r2(vis.reduce((t,l)=>t+num(l.kolicina),0));
@@ -153,8 +155,11 @@ $("oPdv").onchange=()=>{ocur.pdv=num($("oPdv").value);odirty=true;oSheet()};
 $("oCene").onchange=()=>{ocur.cene=$("oCene").value==="1";if(ocur.cene){if(ocur.pdv==null)ocur.pdv=pdvRate}odirty=true;renderOtp();
   if(ocur.cene&&ocur.lines.some(l=>String(l.vrsta).trim()&&!cn(l)))$("ostatus").textContent="Neke stavke nemaju cenu – upiši je ručno.";else $("ostatus").textContent=""};
 ["oNo","oYr","oCust","oAddr","oPhone","oPib","oDate","oNote"].forEach(id=>$(id).addEventListener("input",()=>{
-  ocur.no=parseInt($("oNo").value)||0;ocur.year=parseInt($("oYr").value)||ocur.year;ocur.customer=$("oCust").value;ocur.addr=$("oAddr").value;ocur.phone=$("oPhone").value;ocur.pib=$("oPib").value;ocur.date=$("oDate").value;ocur.note=$("oNote").value;odirty=true;oSheet();
+  ocur.no=parseInt($("oNo").value)||0;ocur.year=parseInt($("oYr").value)||ocur.year;ocur.customer=$("oCust").value;ocur.addr=$("oAddr").value;ocur.phone=$("oPhone").value;ocur.pib=$("oPib").value;ocur.date=$("oDate").value;ocur.note=$("oNote").value;odirty=true;
+  if(id==="oCust"&&ocur._new&&!ocur._sepTouched){const kc=typeof custBy==="function"?custBy(ocur.customer):null;ocur.odvojeno=!!(kc&&kc.otpOdv);$("oSep").checked=ocur.odvojeno}
+  oSheet();
 }));
+$("oSep").addEventListener("change",()=>{ocur.odvojeno=$("oSep").checked;ocur._sepTouched=true;odirty=true;oSheet()});
 $("olines").addEventListener("input",e=>{
   const tr=e.target.closest("tr"),f=e.target.dataset.of;if(!tr||!f)return;
   ocur.lines[+tr.dataset.i][f]=e.target.value;odirty=true;if(f==="cena")e.target.style.borderColor=num(e.target.value)>0?"":"#c0392b";oSheet();
@@ -171,7 +176,7 @@ $("oSave").onclick=async()=>{
   const lines=ocur.lines.filter(l=>String(l.vrsta).trim()&&num(l.kolicina)>0);
   if(!lines.length){S.textContent="Dodaj bar jednu stavku sa vrstom robe i količinom.";return}
   const now=new Date().toISOString(),old=otpr.find(x=>x.year===ocur.year&&x.no===ocur.no);
-  const doc={no:ocur.no,year:ocur.year,izvorTip:ocur.izvorTip||"",izvorId:ocur.izvorId||"",izvor:ocur.izvor||"",orderId:ocur.orderId||"",customer:ocur.customer.trim(),addr:(ocur.addr||"").trim(),phone:(ocur.phone||"").trim(),pib:(ocur.pib||"").trim(),date:ocur.date,note:ocur.note||"",cene:!!ocur.cene,pdv:ocur.pdv??pdvRate,
+  const doc={no:ocur.no,year:ocur.year,izvorTip:ocur.izvorTip||"",izvorId:ocur.izvorId||"",izvor:ocur.izvor||"",orderId:ocur.orderId||"",customer:ocur.customer.trim(),addr:(ocur.addr||"").trim(),phone:(ocur.phone||"").trim(),pib:(ocur.pib||"").trim(),date:ocur.date,note:ocur.note||"",odvojeno:!!ocur.odvojeno,cene:!!ocur.cene,pdv:ocur.pdv??pdvRate,
    lines:lines.map(l=>({vrsta:String(l.vrsta).trim(),duzina:l.duzina||"",boja:l.boja||"",kom:l.kom===""||l.kom==null?"":num(l.kom),kolicina:num(l.kolicina),jm:l.jm||"m²",oid:l.oid||"",sid:l.sid||"",seg:l.seg||"",onum:l.oid?onumOf(l):"",...(l.cena!=null&&l.cena!==""?{cena:cn(l)}:{})})),createdAt:old?old.createdAt:now,updatedAt:now};
   try{const wasNew=ocur._new;await db.collection("otpremnice").doc(ocur.year+"_"+ocur.no).set(doc);custSync(doc);
     const key=ocur.year+"_"+ocur.no,ids=[...new Set([...doc.lines.map(l=>l.oid),...((old&&old.lines)||[]).map(l=>lineOid(old,l))].filter(Boolean))];
