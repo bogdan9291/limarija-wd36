@@ -5,7 +5,7 @@ const defBoja=()=>BOJE.includes("Braon")?"Braon":(BOJE[0]||"");
 const fixB=(a)=>{(a||[]).forEach(x=>{if(x&&x.boja==="Pocinkovano")x.boja="Pocink."});return a};
 const fixDoc=d=>{if(d){fixB(d.items);fixB(d.lines);(d.segments||[]).forEach(g=>fixB(g.items))}return d};
 const $=id=>document.getElementById(id);
-function ask(m){return new Promise(r=>{$("ovm").textContent=m;$("ov").classList.remove("hide");const f=v=>{$("ov").classList.add("hide");$("ovy").onclick=$("ovn").onclick=null;r(v)};$("ovy").onclick=()=>f(true);$("ovn").onclick=()=>f(false);$("ovn").focus()})}
+function ask(m,yes){return new Promise(r=>{$("ovm").textContent=m;$("ovy").textContent=yes||"Potvrdi";$("ovy").classList.toggle("dng",!!yes);$("ov").classList.remove("hide");const f=v=>{$("ov").classList.add("hide");$("ovy").onclick=$("ovn").onclick=null;$("ovy").textContent="Potvrdi";$("ovy").classList.remove("dng");r(v)};$("ovy").onclick=()=>f(true);$("ovn").onclick=()=>f(false);$("ovn").focus()})}
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const fmt=n=>(Math.round(n*100)/100).toFixed(2).replace(".",",");
 const custLine=(a,t,p)=>{const x=[];if(a&&String(a).trim())x.push(esc(String(a).trim()));if(t&&String(t).trim())x.push("Tel: "+esc(String(t).trim()));if(p&&String(p).trim())x.push("PIB: "+esc(String(p).trim()));return x.map(l=>`<small style="display:block;font-size:12.5px;font-weight:400;color:#000;margin-top:2px">${l}</small>`).join("")};

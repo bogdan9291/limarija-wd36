@@ -184,7 +184,7 @@ $("oSave").onclick=async()=>{
   catch(e){S.textContent="Greška pri čuvanju: "+(e.message||e.code||"nepoznata")}
 };
 $("oDel").onclick=async()=>{
-  if(!(await ask("Trajno obrisati otpremnicu "+ocur.no+"/"+ocur.year+"?")))return;
+  if(!(await ask("Obrisati otpremnicu "+ocur.no+"/"+ocur.year+" ("+ocur.customer+")? Brisanje se ne može poništiti.","Obriši")))return;
   try{const dd=ocur;await db.collection("otpremnice").doc(dd.year+"_"+dd.no).delete();await afterOtpDelete(dd);odirty=false;goTab("ol")}catch(e){$("ostatus").textContent="Brisanje nije uspelo."}
 };
 async function afterOtpDelete(x){
@@ -242,14 +242,17 @@ $("pOtp").onclick=()=>{
   openOtp(otpFromPro(pcur));
 };
 function renderOL(){
-  const r=otpr.slice().sort((a,b)=>b.year-a.year||b.no-a.no);
+  const q=fold($("oq").value),fil=fillYM($("ofy"),$("ofm"),otpr);
+  const r=otpr.filter(o=>fil(o)&&(!q||fold([o.no+"/"+o.year,o.customer,o.izvor].join(" ")).includes(q))).sort((a,b)=>b.year-a.year||b.no-a.no);
   $("oltb").innerHTML=r.map(o=>`<tr class="cl" data-id="${o.year}_${o.no}"><td>${o.no}/${o.year}</td><td>${fmtDate(o.date)}</td><td>${esc(o.customer)}</td><td>${esc(o.izvor)}</td><td><button class="d" data-delo title="Obriši otpremnicu">✕</button></td></tr>`).join("");
-  $("olempty").textContent=r.length?"":"Nema otpremnica. Napravi je iz radnog naloga ili predračuna dugmetom „Otpremnica“.";
+  $("olempty").textContent=r.length?"":(otpr.length?"Nema otpremnica za izabranu pretragu.":"Nema otpremnica. Napravi je iz radnog naloga ili predračuna dugmetom „Otpremnica“.");
+  $("olcnt").textContent=r.length+" otpremnica";
 }
+$("oq").oninput=$("ofy").onchange=$("ofm").onchange=renderOL;
 $("oltb").onclick=async e=>{
   const tr=e.target.closest("tr[data-id]");const o=tr&&otpr.find(x=>x.year+"_"+x.no===tr.dataset.id);if(!o)return;
   if(e.target.dataset.delo!==undefined){
-    if(!(await ask("Trajno obrisati otpremnicu "+o.no+"/"+o.year+" ("+o.customer+")?")))return;
+    if(!(await ask("Obrisati otpremnicu "+o.no+"/"+o.year+" ("+o.customer+")? Brisanje se ne može poništiti.","Obriši")))return;
     try{await db.collection("otpremnice").doc(o.year+"_"+o.no).delete();await afterOtpDelete(o)}catch(x){$("olempty").textContent="Brisanje nije uspelo."}
     return;
   }

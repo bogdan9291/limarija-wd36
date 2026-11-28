@@ -38,7 +38,7 @@ async function syncProformas(doc){
 }
 $("btnSave").onclick=save;
 $("btnDel").onclick=async()=>{
-  if(!(await ask("Trajno obrisati nalog "+cur.no+"/"+cur.year+"?")))return;
+  if(!(await ask("Obrisati radni nalog "+cur.no+"/"+cur.year+" ("+cur.customer+")? Brisanje se ne može poništiti.","Obriši")))return;
   try{await db.collection("orders").doc(oid(cur)).delete();dirty=false;closeForm()}catch(e){$("status").textContent="Brisanje nije uspelo."}
 };
 function buildPrintPages(){

@@ -33,7 +33,8 @@
   </div>
  </div>
 
- <div id="plist" class="hide"><div class="card"><div class="row" style="margin-bottom:10px"><button class="p" id="pNew">+ Novi predračun</button></div><div class="sc"><table><thead><tr><th>Broj</th><th>Datum</th><th>Kupac</th><th>Radni nalog</th><th class="n">Ukupno (RSD)</th><th></th></tr></thead><tbody id="pltb"></tbody></table></div><div class="msg" id="plempty"></div></div></div>
+ <div id="plist" class="hide"><div class="card"><div class="row" style="margin-bottom:10px"><button class="p" id="pNew">+ Novi predračun</button></div>
+ <div class="row" style="margin-bottom:10px"><div style="flex:1;min-width:180px"><input id="pq" placeholder="Pretraga (broj, kupac, radni nalog, PIB)…"></div><div style="width:120px"><select id="pfy"></select></div><div style="width:170px"><select id="pfm"></select></div></div><div class="sc"><table><thead><tr><th>Broj</th><th>Datum</th><th>Kupac</th><th>Radni nalog</th><th class="n">Ukupno (RSD)</th><th></th></tr></thead><tbody id="pltb"></tbody></table></div><div class="msg" id="plempty"></div><div class="row" style="justify-content:space-between;margin-top:8px;font-size:13px;color:var(--mu)"><span id="plcnt"></span><span id="plsum"></span></div></div></div>
 
  <div id="cen" class="hide"><div class="card">
     <div class="row" style="margin-bottom:12px"><input id="gNewName" placeholder="Naziv nove grupe (npr. Ravni lim)" style="max-width:300px" aria-label="Naziv nove grupe"><button class="p" id="gAdd">+ Nova grupa</button><span id="gMsg" style="font-size:13px;font-weight:600;color:var(--mu)"></span></div>
@@ -159,7 +160,8 @@
   <div class="row bar"><button class="p" id="pSave">Sačuvaj</button><button class="p hide" id="pMkOrd">Napravi radni nalog</button><button class="hide" id="pEdit">Izmeni stavke</button><button id="pPdf">Preuzmi PDF za štampu</button><button id="pPrint">Štampaj</button><button id="pMail">Pošalji mejlom</button><button id="pOtp">Otpremnica</button><button id="pCopy">Kopiraj</button><button id="pOrd">← Radni nalog</button><button id="pBack">Lista predračuna</button><button class="d" id="pDel">Obriši</button><span id="pstatus" style="color:var(--mu);font-size:13px"></span></div>
  </div>
 
-<div id="olist" class="hide"><div class="card"><div class="row" style="margin-bottom:10px"><button class="p" id="oNew">+ Nova otpremnica</button></div><div class="sc"><table><thead><tr><th>Broj</th><th>Datum</th><th>Kupac</th><th>Izvor</th><th></th></tr></thead><tbody id="oltb"></tbody></table></div><div class="msg" id="olempty"></div></div></div>
+<div id="olist" class="hide"><div class="card"><div class="row" style="margin-bottom:10px"><button class="p" id="oNew">+ Nova otpremnica</button></div>
+ <div class="row" style="margin-bottom:10px"><div style="flex:1;min-width:180px"><input id="oq" placeholder="Pretraga (broj, kupac, izvor)…"></div><div style="width:120px"><select id="ofy"></select></div><div style="width:170px"><select id="ofm"></select></div></div><div class="sc"><table><thead><tr><th>Broj</th><th>Datum</th><th>Kupac</th><th>Izvor</th><th></th></tr></thead><tbody id="oltb"></tbody></table></div><div class="msg" id="olempty"></div><div class="row" style="margin-top:8px;font-size:13px;color:var(--mu)"><span id="olcnt"></span></div></div></div>
 
  <div id="oview" class="hide">
   <div class="card"><div class="cols">

@@ -22,7 +22,7 @@ function renderList(){markSort();
   const fm=$("fm"),mk=fm.value;fm.innerHTML='<option value="">Svi meseci</option>'+ms.map(k=>`<option value="${k}">${MES[+k.slice(5)-1]} ${k.slice(0,4)}</option>`).join("");fm.value=ms.includes(mk)?mk:"";
   const rows=orders.filter(o=>(!sel.value||String(o.year)===sel.value)&&(!fm.value||String(o.date||"").slice(0,7)===fm.value)&&(!q||fold(o.no+"/"+o.year+" "+o.customer).includes(q)))
     .sort(orderCmp);
-  const rowHtml=o=>`<tr class="cl" data-id="${esc(oid(o))}"><td>${o.no}/${o.year}${isOrderLocked(o)?" 🔒":""}</td><td>${fmtDate(o.date)}</td><td>${esc(o.customer)}</td><td class="n">${o.totalKom}</td><td class="n">${fmt(o.totalM2)}</td><td><span class="tag ${o.status}">${{u_radu:"U radu",zavrsen:"Završen",isporucen:"Isporučen"}[o.status]||""}</span>${partTag(o)}</td><td><button data-copyo title="Kopiraj nalog">⧉</button> <button class="d" data-delo title="${isOrderLocked(o)?"Zaključano – izdata otpremnica":"Obriši nalog"}"${isOrderLocked(o)?" disabled":""}>✕</button></td></tr>`;
+  const rowHtml=o=>`<tr class="cl" data-id="${esc(oid(o))}"><td>${o.no}/${o.year}${isOrderLocked(o)?" 🔒":""}</td><td>${fmtDate(o.date)}</td><td>${esc(o.customer)}</td><td class="n">${o.totalKom}</td><td class="n">${fmt(o.totalM2)}</td><td><select class="tag stl ${o.status}" data-stl title="Promeni status naloga">${[["u_radu","U radu"],["zavrsen","Završen"],["isporucen","Isporučen"]].map(([v,l])=>`<option value="${v}"${o.status===v?" selected":""}>${l}</option>`).join("")}</select>${partTag(o)}</td><td><button data-copyo title="Kopiraj nalog">⧉</button> <button class="d" data-delo title="${isOrderLocked(o)?"Zaključano – izdata otpremnica":"Obriši nalog"}"${isOrderLocked(o)?" disabled":""}>✕</button></td></tr>`;
   if($("fv").value==="mes"){
     const g={};rows.forEach(o=>{const k=String(o.date||"").slice(0,7);(g[k]=g[k]||[]).push(o)});
     $("tb").innerHTML=Object.keys(g).sort().reverse().map(k=>{const a=g[k],lbl=/^\d{4}-\d{2}$/.test(k)?MES[+k.slice(5)-1]+" "+k.slice(0,4):"Bez datuma";
@@ -144,12 +144,19 @@ $("list").addEventListener("click",e=>{
   renderList();
 });
 $("q").oninput=renderList;$("fy").onchange=renderList;$("fm").onchange=renderList;$("fv").onchange=renderList;
+$("tb").addEventListener("change",async e=>{ // promena statusa direktno iz liste
+  const s=e.target.closest("select[data-stl]");if(!s)return;const tr=s.closest("tr[data-id]"),o=tr&&orders.find(x=>oid(x)===tr.dataset.id);if(!o)return;
+  const v=s.value,prev=o.status;if(v===prev)return;
+  try{await db.collection("orders").doc(oid(o)).set({...o,status:v,segments:(o.segments||[]).map(z=>({...z,status:v==="u_radu"?"u_radu":"zavrsen"})),updatedAt:new Date().toISOString()});$("empty").textContent=""}
+  catch(x){s.value=prev;$("empty").textContent="Promena statusa nije uspela."}
+});
 $("tb").onclick=async e=>{
+  if(e.target.closest("select[data-stl]"))return;
   const tr=e.target.closest("tr[data-id]");if(!tr)return;const o=orders.find(x=>oid(x)===tr.dataset.id);if(!o)return;
   if(e.target.dataset.copyo!==undefined){copyOrder(o);return}
   if(e.target.dataset.delo!==undefined){
     if(isOrderLocked(o)){$("empty").textContent="Nalog je zaključan (izdata otpremnica).";return}
-    if(!(await ask("Trajno obrisati radni nalog "+o.no+"/"+o.year+" ("+o.customer+")?")))return;
+    if(!(await ask("Obrisati radni nalog "+o.no+"/"+o.year+" ("+o.customer+", "+fmt(num(o.totalM2))+" m²)? Brisanje se ne može poništiti.","Obriši")))return;
     try{await db.collection("orders").doc(oid(o)).delete()}catch(x){$("empty").textContent="Brisanje nije uspelo."}
     return;
   }

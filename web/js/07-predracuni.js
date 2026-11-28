@@ -102,7 +102,7 @@ $("pMkOrd").onclick=async()=>{
 };
 
 $("pDel").onclick=async()=>{
-  if(!(await ask("Trajno obrisati predračun "+pcur.no+"/"+pcur.year+"?")))return;
+  if(!(await ask("Obrisati predračun "+pcur.no+"/"+pcur.year+" ("+pcur.customer+")? Brisanje se ne može poništiti.","Obriši")))return;
   try{await db.collection("proformas").doc(pcur.year+"_"+pcur.no).delete();pdirty=false;goTab("pl")}catch(e){$("pstatus").textContent="Brisanje nije uspelo."}
 };
 $("pBack").onclick=()=>goTab("pl");
@@ -118,17 +118,28 @@ $("btnPro").onclick=async()=>{
   if(!o||!orderItems(o).length){$("status").textContent="Sačuvaj nalog pa pokušaj ponovo.";return}
   openPro(buildPro(o));
 };
-function renderPL(){
-  const r=proformas.slice().sort((a,b)=>b.year-a.year||b.no-a.no);
-  $("pltb").innerHTML=r.map(p=>`<tr class="cl" data-id="${p.year}_${p.no}"><td>${p.no}/${p.year}${isProLocked(p)?" 🔒":""}</td><td>${fmtDate(p.date)}</td><td>${esc(p.customer)}</td><td>${p.orderNo?esc(p.orderNo):(p.segments&&p.segments.length?'<span class="tag u_radu">Čeka nalog</span>':"–")}</td><td class="n">${money(p.ukupno)}</td><td><button data-copyp title="Kopiraj predračun">⧉</button> <button class="d" data-delp title="${isProLocked(p)?"Zaključano – izdata otpremnica":"Obriši predračun"}"${isProLocked(p)?" disabled":""}>✕</button></td></tr>`).join("");
-  $("plempty").textContent=r.length?"":"Nema predračuna. Napravi ga dugmetom „Novi predračun“ ili iz radnog naloga.";
+// filter liste po godini i mesecu (datum dokumenta): popuni izbore i vrati filter funkciju
+function fillYM(sy,sm,list){
+  const years=[...new Set(list.map(x=>x.year))].sort((a,b)=>b-a),ky=sy.value;
+  sy.innerHTML='<option value="">Sve godine</option>'+years.map(y=>`<option>${y}</option>`).join("");sy.value=years.map(String).includes(ky)?ky:"";
+  const ms=[...new Set(list.filter(x=>!sy.value||String(x.year)===sy.value).map(x=>String(x.date||"").slice(0,7)).filter(x=>/^\d{4}-\d{2}$/.test(x)))].sort().reverse(),km=sm.value;
+  sm.innerHTML='<option value="">Svi meseci</option>'+ms.map(k=>`<option value="${k}">${MES[+k.slice(5)-1]} ${k.slice(0,4)}</option>`).join("");sm.value=ms.includes(km)?km:"";
+  return x=>(!sy.value||String(x.year)===sy.value)&&(!sm.value||String(x.date||"").slice(0,7)===sm.value);
 }
+function renderPL(){
+  const q=fold($("pq").value),fil=fillYM($("pfy"),$("pfm"),proformas);
+  const r=proformas.filter(p=>fil(p)&&(!q||fold([p.no+"/"+p.year,p.customer,p.orderNo,p.pib].join(" ")).includes(q))).sort((a,b)=>b.year-a.year||b.no-a.no);
+  $("pltb").innerHTML=r.map(p=>`<tr class="cl" data-id="${p.year}_${p.no}"><td>${p.no}/${p.year}${isProLocked(p)?" 🔒":""}</td><td>${fmtDate(p.date)}</td><td>${esc(p.customer)}</td><td>${p.orderNo?esc(p.orderNo):(p.segments&&p.segments.length?'<span class="tag u_radu">Čeka nalog</span>':"–")}</td><td class="n">${money(p.ukupno)}</td><td><button data-copyp title="Kopiraj predračun">⧉</button> <button class="d" data-delp title="${isProLocked(p)?"Zaključano – izdata otpremnica":"Obriši predračun"}"${isProLocked(p)?" disabled":""}>✕</button></td></tr>`).join("");
+  $("plempty").textContent=r.length?"":(proformas.length?"Nema predračuna za izabranu pretragu.":"Nema predračuna. Napravi ga dugmetom „Novi predračun“ ili iz radnog naloga.");
+  $("plcnt").textContent=r.length+" predračuna";$("plsum").textContent="Ukupno: "+money(r2(r.reduce((t,p)=>t+num(p.ukupno),0)))+" RSD";
+}
+$("pq").oninput=$("pfy").onchange=$("pfm").onchange=renderPL;
 $("pltb").onclick=async e=>{
   const tr=e.target.closest("tr[data-id]");const p=tr&&proformas.find(x=>x.year+"_"+x.no===tr.dataset.id);if(!p)return;
   if(e.target.dataset.copyp!==undefined){copyPro(p);return}
   if(e.target.dataset.delp!==undefined){
     if(isProLocked(p)){$("plempty").textContent="Predračun je zaključan (izdata otpremnica).";return}
-    if(!(await ask("Trajno obrisati predračun "+p.no+"/"+p.year+" ("+p.customer+")?")))return;
+    if(!(await ask("Obrisati predračun "+p.no+"/"+p.year+" ("+p.customer+")? Brisanje se ne može poništiti.","Obriši")))return;
     try{await db.collection("proformas").doc(p.year+"_"+p.no).delete()}catch(x){$("plempty").textContent="Brisanje nije uspelo."}
     return;
   }

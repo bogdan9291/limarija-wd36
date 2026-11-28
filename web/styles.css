@@ -15,6 +15,8 @@ button{cursor:pointer;width:auto}
 .seg.dropB{box-shadow:0 -3px 0 var(--ac)}.seg.dropA{box-shadow:0 3px 0 var(--ac)}.seg.dragging{opacity:.5}
 button.p{background:var(--ac);color:var(--acx);border-color:var(--ac);font-weight:600}
 button.d{color:#c0392b}
+button.dng{background:#c0392b!important;border-color:#c0392b!important;color:#fff!important}
+select.stl{width:auto;min-width:0;height:auto;padding:3px 8px;font-size:12px;font-weight:600;border:0;border-radius:99px;cursor:pointer}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}.cols>div{display:flex;flex-direction:column;gap:10px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
