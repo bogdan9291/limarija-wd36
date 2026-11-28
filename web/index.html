@@ -89,6 +89,7 @@
      <div><label>Telefon</label><input id="kPhone" inputmode="tel"></div>
      <div><label>PIB (pravna lica)</label><input id="kPib" inputmode="numeric"></div>
      <div><label>E-pošta (za slanje dokumenata)</label><input id="kMail" inputmode="email"></div></div></div>
+    <div style="margin:4px 0 14px"><label style="display:flex;gap:8px;align-items:flex-start;text-transform:none;letter-spacing:0;font-size:13px;color:inherit"><input type="checkbox" id="kOtpOdv" style="width:auto;margin-top:2px">Ne sabiraj grupe sa istom vrstom i bojom</label></div>
     <div class="row bar" style="margin-bottom:0"><button class="p" id="kSave">Sačuvaj</button><button id="kBack">← Lista kupaca</button><button class="d" id="kDel">Obriši</button><span id="kStatus" style="color:var(--mu);font-size:13px"></span></div>
    </div>
    <div class="card" id="kPrc"></div>
@@ -154,6 +155,7 @@
      <div><label>PDV %</label><input id="pPdv" inputmode="decimal"></div>
      <div id="paybox"><label>Uplate (RSD)</label><div id="pPays"></div><div class="row" style="margin-top:6px;justify-content:space-between"><button type="button" id="pPayAdd">+ Dodaj uplatu</button><span id="pPayTot" style="color:var(--mu);font-size:13px"></span></div></div>
      <div><label>Napomena (opciono)</label><input id="pNote"></div>
+     <div><label style="display:flex;gap:8px;align-items:flex-start;text-transform:none;letter-spacing:0;font-size:13px;color:inherit"><input type="checkbox" id="pSep" style="width:auto;margin-top:2px">Ne sabiraj grupe sa istom vrstom i bojom</label></div>
     </div></div>
    <div class="sc" style="margin-top:12px"><table><thead id="plh"><tr><th>Vrsta robe</th><th>Boja</th><th>Dužina</th><th>Kom.</th><th class="n">Količina</th><th>Cena</th><th class="n">Iznos</th></tr></thead><tbody id="plines"></tbody></table></div>
    <div id="phint" style="font-size:12px;color:var(--mu);margin-top:8px"></div></div>
@@ -178,6 +180,7 @@
      <div><label>Godina</label><input id="oYr" inputmode="numeric"></div>
      <div><label>Datum</label><input id="oDate" type="date"></div>
      <div><label>Napomena (opciono)</label><input id="oNote"></div>
+     <div><label style="display:flex;gap:8px;align-items:flex-start;text-transform:none;letter-spacing:0;font-size:13px;color:inherit"><input type="checkbox" id="oSep" style="width:auto;margin-top:2px">Ne sabiraj grupe sa istom vrstom i bojom</label></div>
      <div id="oCeneBox"><label>Cene na otpremnici</label><select id="oCene"><option value="0">Bez cena</option><option value="1">Sa cenama</option></select></div>
      <div id="oPdvBox" class="hide"><label>PDV na otpremnici</label><select id="oPdv"></select></div>
     </div></div>

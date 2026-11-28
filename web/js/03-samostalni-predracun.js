@@ -11,13 +11,13 @@ async function saveProDraft(){
   if(cur._origId&&cur._origId!==cur.year+"_"+cur.no){S.textContent="Broj predračuna ne može da se menja ("+cur._origId.replace("_","/")+").";return false}
   if(cur._new&&proformas.some(p=>p.year===cur.year&&p.no===cur.no)){S.textContent="Predračun "+cur.no+"/"+cur.year+" već postoji – promeni broj.";return false}
   const droppedP=cur.segments.reduce((n,sg)=>n+sg.items.length,0)-segments.reduce((n,sg)=>n+sg.items.length,0);
-  const flat=segments.flatMap(sg=>sg.items),old=cur.lines||[],used=new Set();
+  const flat=segments.flatMap(sg=>sg.items.map(i=>({...i,sid:sg.sid}))),old=cur.lines||[],used=new Set();
   const take=(v,b)=>{let k=old.findIndex((l,i)=>!used.has(i)&&l.vrsta===v&&(l.boja||"")===(b||""));if(k<0)k=old.findIndex((l,i)=>!used.has(i)&&l.vrsta===v);if(k>=0)used.add(k);return k>=0?old[k]:null};
-  const lines=flat.map(i=>{const o=take(i.vrsta,i.boja),pr=o&&cn(o)>0?o.cena:priceForC(i.vrsta,cur.customer),cena=pr==null?"":pr;return{vrsta:i.vrsta,boja:i.boja||"",duzina:dLine(i),kom:i.kom,m2:i.m2,jm:i.jm||"m²",cena:cn({cena}),iznos:0}});
+  const lines=flat.map(i=>{const o=take(i.vrsta,i.boja),pr=o&&cn(o)>0?o.cena:priceForC(i.vrsta,cur.customer),cena=pr==null?"":pr;return{vrsta:i.vrsta,boja:i.boja||"",duzina:dLine(i),kom:i.kom,m2:i.m2,jm:i.jm||"m²",cena:cn({cena}),iznos:0,sid:i.sid}});
   const rate=cur.pdv==null||cur.pdv===""?pdvRate:(parseFloat(String(cur.pdv).replace(",","."))||0),kup=kupacOf({kupac:cur.kupac,pib:cur.pib});
   lines.forEach(l=>{l.iznos=lineAmt(l,rate,kup)});
   const kc=calcPro(lines,rate,kup),uplate=cur.uplate||[],paid=payTotal({uplate}),now=new Date().toISOString(),ex=proformas.find(p=>p.year===cur.year&&p.no===cur.no);
-  const doc={no:cur.no,year:cur.year,orderId:"",orderNo:"",customer:cur.customer.trim(),addr:(cur.addr||"").trim(),phone:(cur.phone||"").trim(),pib:(cur.pib||"").trim(),kupac:kup,date:cur.date,note:cur.note||"",pdv:rate,placeno:paid,ostalo:r2(kc.t-paid),uplate,lines,osnovica:kc.b,pdvIznos:kc.p,ukupno:kc.t,segments,samostalan:true,createdAt:ex?ex.createdAt:now,updatedAt:now};
+  const doc={no:cur.no,year:cur.year,orderId:"",orderNo:"",customer:cur.customer.trim(),addr:(cur.addr||"").trim(),phone:(cur.phone||"").trim(),pib:(cur.pib||"").trim(),kupac:kup,date:cur.date,note:cur.note||"",pdv:rate,placeno:paid,ostalo:r2(kc.t-paid),uplate,lines,osnovica:kc.b,pdvIznos:kc.p,ukupno:kc.t,segments,samostalan:true,odvojeno:cur.odvojeno!==undefined?!!cur.odvojeno:!!((typeof custBy==="function"&&custBy(cur.customer)||{}).otpOdv),createdAt:ex?ex.createdAt:now,updatedAt:now};
   try{await db.collection("proformas").doc(doc.year+"_"+doc.no).set(doc);custSync(doc)}
   catch(e){S.textContent="Greška pri čuvanju: "+(e.message||e.code||"nepoznata");return false}
   cur=null;dirty=false;openPro(doc);$("pstatus").textContent=droppedP>0?"Sačuvano, ali "+droppedP+" nepotpunih redova NIJE sačuvano (nedostaje vrsta, dužina ili količina). Klikni „Izmeni stavke“ da ih dopuniš.":"Stavke sačuvane ✓ – proveri cene.";return true;
@@ -27,8 +27,8 @@ async function syncProformas(doc){
   for(const q of proformas.filter(x=>x.orderId===id&&!isProLocked(x))){
     const used=new Set(),old=q.lines||[];
     const take=(v,b)=>{let k=old.findIndex((l,i)=>!used.has(i)&&l.vrsta===v&&(l.boja||"")===(b||""));if(k<0)k=old.findIndex((l,i)=>!used.has(i)&&l.vrsta===v);if(k>=0)used.add(k);return k>=0?old[k]:null};
-    const lines=(doc.items||[]).map(i=>{const o=take(i.vrsta,i.boja);const pr=o&&cn(o)>0?o.cena:priceForC(i.vrsta,doc.customer);const cena=pr==null?"":pr;
-      return{vrsta:i.vrsta,boja:i.boja||"",duzina:dLine(i),kom:i.kom,m2:i.m2,jm:i.jm||"m²",cena:cn({cena}),iznos:0}});
+    const lines=ordItemsG(doc).map(i=>{const o=take(i.vrsta,i.boja);const pr=o&&cn(o)>0?o.cena:priceForC(i.vrsta,doc.customer);const cena=pr==null?"":pr;
+      return{vrsta:i.vrsta,boja:i.boja||"",duzina:dLine(i),kom:i.kom,m2:i.m2,jm:i.jm||"m²",cena:cn({cena}),iznos:0,...(i.sid?{sid:i.sid}:{})}});
     const rate=parseFloat(String(q.pdv).replace(",","."))||0,kup=kupacOf(q);lines.forEach(l=>{l.iznos=lineAmt(l,rate,kup)});
     const kc=calcPro(lines,rate,kup),b=kc.b,pv=kc.p,tot=kc.t,paid=r2(num(q.placeno));
     const nd={...q,customer:doc.customer,addr:doc.addr,phone:doc.phone,pib:doc.pib,lines,osnovica:b,pdvIznos:pv,ukupno:tot,placeno:paid,ostalo:r2(tot-paid),updatedAt:new Date().toISOString()};

@@ -1,9 +1,12 @@
 // predračuni
 function nextPro(y){const n=proformas.filter(p=>p.year===y).map(p=>p.no);return(n.length?Math.max(...n):0)+1}
+// stavke naloga sa oznakom grupe (sid) – da se grupe mogu prikazati odvojeno
+const ordItemsG=o=>(o.segments&&o.segments.length)?o.segments.flatMap(sg=>(sg.items||[]).map(i=>({...i,tip:i.tip||sg.tip,sid:sg.sid||""}))):(o.items||[]);
 function buildPro(o){
   const y=new Date().getFullYear();
   return{_new:true,no:nextPro(y),year:y,orderId:oid(o),orderNo:o.no+"/"+o.year,customer:o.customer,addr:o.addr||"",phone:o.phone||"",pib:o.pib||"",date:new Date().toISOString().slice(0,10),note:"",uplate:[],pdv:pdvRate,
-   lines:(o.items||[]).map(i=>{const pr=priceForC(i.vrsta,o.customer);return{vrsta:i.vrsta,boja:i.boja,duzina:dLine(i),kom:i.kom,m2:i.m2,jm:i.jm||"m²",cena:pr==null?"":pr}})};
+   odvojeno:!!((typeof custBy==="function"&&custBy(o.customer)||{}).otpOdv),
+   lines:ordItemsG(o).map(i=>{const pr=priceForC(i.vrsta,o.customer);return{vrsta:i.vrsta,boja:i.boja,duzina:dLine(i),kom:i.kom,m2:i.m2,jm:i.jm||"m²",cena:pr==null?"":pr,...(i.sid?{sid:i.sid}:{})}})};
 }
 const payTotal=q=>r2((q.uplate||[]).reduce((t,u)=>t+num(u.iznos),0));
 function renderPays(){
@@ -23,7 +26,7 @@ function proTot(){const rate=parseFloat(String(pcur.pdv).replace(",","."))||0,k=
 function openPro(p){
   pcur=JSON.parse(JSON.stringify(p));pdirty=false;cur=null;dirty=false;if(pcur.pdv==null)pcur.pdv=pdvRate;
   $("pview").appendChild($("sheetbox"));
-  $("pNo").value=pcur.no;$("pYr").value=pcur.year;$("pCust").value=pcur.customer;$("pAddr").value=pcur.addr||"";$("pPhone").value=pcur.phone||"";$("pPib").value=pcur.pib||"";$("pDate").value=pcur.date;$("pNote").value=pcur.note||"";$("pPdv").value=pcur.pdv;pcur.kupac=kupacOf(pcur);$("pKup").value=pcur.kupac;if(!pcur.uplate)pcur.uplate=num(pcur.placeno)>0?[{date:pcur.date,iznos:pcur.placeno,nap:"Avans"}]:[];renderPays();
+  $("pNo").value=pcur.no;$("pYr").value=pcur.year;$("pCust").value=pcur.customer;$("pAddr").value=pcur.addr||"";$("pPhone").value=pcur.phone||"";$("pPib").value=pcur.pib||"";$("pDate").value=pcur.date;$("pNote").value=pcur.note||"";$("pPdv").value=pcur.pdv;if(pcur._new&&pcur.odvojeno===undefined){const kc=typeof custBy==="function"?custBy(pcur.customer):null;pcur.odvojeno=!!(kc&&kc.otpOdv)}$("pSep").checked=!!pcur.odvojeno;pcur.kupac=kupacOf(pcur);$("pKup").value=pcur.kupac;if(!pcur.uplate)pcur.uplate=num(pcur.placeno)>0?[{date:pcur.date,iznos:pcur.placeno,nap:"Avans"}]:[];renderPays();
   $("pNo").disabled=$("pYr").disabled=!pcur._new;$("pDel").classList.toggle("hide",!!pcur._new);$("pCopy").classList.toggle("hide",!!pcur._new);$("pOrd").classList.toggle("hide",!pcur.orderId);{const sg=!!(pcur.segments&&pcur.segments.length&&!pcur.orderId);$("pEdit").classList.toggle("hide",!sg);$("pMkOrd").classList.toggle("hide",!sg)}
   $("pstatus").textContent=pcur.lines.some(l=>!cn(l))?"Neke stavke nemaju cenu u cenovniku – upiši je ručno.":"";
   show("pv");renderPro();applyProLock();window.scrollTo(0,0);
@@ -35,7 +38,7 @@ function renderPro(){
 }
 function proSheet(){
   const t=proTot(),CG8='<colgroup><col style="width:44px"><col style="width:41%"><col style="width:9%"><col style="width:13%"><col style="width:16%"><col></colgroup>',fz=kupacOf(pcur)==="fizicko";
-  const grp=new Map();pcur.lines.filter(l=>String(l.vrsta).trim()||num(l.m2)).forEach(l=>{const k=[String(l.vrsta).trim().toLowerCase(),String(l.boja||"").trim().toLowerCase(),l.jm||"m²",cn(l)].join("|");const g=grp.get(k);if(g){g.m2+=num(l.m2);if(l.kom!==""&&l.kom!=null)g.kom=(g.kom===""?0:g.kom)+num(l.kom)}else grp.set(k,{vrsta:l.vrsta,boja:l.boja,jm:l.jm,cena:l.cena,m2:num(l.m2),kom:(l.kom!==""&&l.kom!=null)?num(l.kom):""})});
+  const grp=new Map();pcur.lines.filter(l=>String(l.vrsta).trim()||num(l.m2)).forEach(l=>{const k=[String(l.vrsta).trim().toLowerCase(),String(l.boja||"").trim().toLowerCase(),l.jm||"m²",cn(l),pcur.odvojeno?String(l.sid||""):""].join("|");const g=grp.get(k);if(g){g.m2+=num(l.m2);if(l.kom!==""&&l.kom!=null)g.kom=(g.kom===""?0:g.kom)+num(l.kom)}else grp.set(k,{vrsta:l.vrsta,boja:l.boja,jm:l.jm,cena:l.cena,m2:num(l.m2),kom:(l.kom!==""&&l.kom!=null)?num(l.kom):""})});
   const rows=[...grp.values()].map((l,i)=>`<tr><td>${i+1}.</td><td>${esc(goodsName(l))}</td><td>${esc(l.jm||"m²")}</td><td>${fmt(r2(l.m2))}</td><td>${money(fz?priceVat(l,t.rate):cn(l))}</td><td>${money(lineAmt(l,t.rate,fz?"fizicko":"pravno"))}</td></tr>`).join("");
   const ntx=[pcur.orderNo?"Po radnom nalogu br. "+esc(pcur.orderNo):"",pcur.note?esc(pcur.note):""].filter(Boolean).join(" · ");
   const R='style="text-align:right"';
@@ -50,8 +53,11 @@ function proSheet(){
   ${ntx?`<div class="nt">${ntx}</div>`:""}
   <div class="sigblock" style="display:flex;justify-content:flex-end;margin-top:56px"><div style="width:42%;border-top:1px solid #444;padding-top:4px;text-align:center;font-size:13px">Sastavio</div></div></div>`);
 }
+$("pSep").addEventListener("change",()=>{pcur.odvojeno=$("pSep").checked;pcur._sepTouched=true;pdirty=true;renderPro()});
 ["pNo","pYr","pCust","pAddr","pPhone","pPib","pKup","pDate","pNote","pPdv"].forEach(id=>$(id).addEventListener("input",()=>{
-  pcur.no=parseInt($("pNo").value)||0;pcur.year=parseInt($("pYr").value)||pcur.year;pcur.customer=$("pCust").value;pcur.addr=$("pAddr").value;pcur.phone=$("pPhone").value;pcur.pib=$("pPib").value;pcur.date=$("pDate").value;pcur.note=$("pNote").value;pcur.pdv=$("pPdv").value;pcur.kupac=$("pKup").value;pdirty=true;renderPro();
+  pcur.no=parseInt($("pNo").value)||0;pcur.year=parseInt($("pYr").value)||pcur.year;pcur.customer=$("pCust").value;pcur.addr=$("pAddr").value;pcur.phone=$("pPhone").value;pcur.pib=$("pPib").value;pcur.date=$("pDate").value;pcur.note=$("pNote").value;pcur.pdv=$("pPdv").value;pcur.kupac=$("pKup").value;pdirty=true;
+  if(id==="pCust"&&pcur._new&&!pcur._sepTouched){const kc=typeof custBy==="function"?custBy(pcur.customer):null;pcur.odvojeno=!!(kc&&kc.otpOdv);$("pSep").checked=pcur.odvojeno}
+  renderPro();
 }));
 $("pPays").addEventListener("input",e=>{
   const row=e.target.closest("[data-i]");if(!row)return;const u=pcur.uplate[+row.dataset.i];
@@ -72,8 +78,8 @@ async function savePro(){
   const lines=pcur.lines.filter(l=>String(l.vrsta).trim()&&num(l.m2)>0);
   if(!lines.length){S.textContent="Dodaj bar jednu stavku sa nazivom i količinom.";return false}
   const t=proTot(),now=new Date().toISOString(),old=proformas.find(p=>p.year===pcur.year&&p.no===pcur.no);
-  const doc={no:pcur.no,year:pcur.year,orderId:pcur.orderId||"",orderNo:pcur.orderNo||"",customer:pcur.customer.trim(),addr:(pcur.addr||"").trim(),phone:(pcur.phone||"").trim(),pib:(pcur.pib||"").trim(),kupac:kupacOf(pcur),date:pcur.date,note:pcur.note||"",pdv:t.rate,placeno:t.paid,ostalo:t.left,uplate:(pcur.uplate||[]).filter(u=>num(u.iznos)>0).map(u=>({date:u.date||"",iznos:r2(num(u.iznos)),nap:u.nap||""})),
-   lines:lines.map(l=>({vrsta:String(l.vrsta).trim(),boja:l.boja||"",duzina:l.duzina,kom:l.kom,m2:num(l.m2),jm:l.jm||"m²",cena:cn(l),iznos:lineAmt(l,t.rate,kupacOf(pcur))})),osnovica:t.b,pdvIznos:t.p,ukupno:t.t,createdAt:old?old.createdAt:now,updatedAt:now};
+  const doc={no:pcur.no,year:pcur.year,orderId:pcur.orderId||"",orderNo:pcur.orderNo||"",customer:pcur.customer.trim(),addr:(pcur.addr||"").trim(),phone:(pcur.phone||"").trim(),pib:(pcur.pib||"").trim(),kupac:kupacOf(pcur),date:pcur.date,note:pcur.note||"",odvojeno:!!pcur.odvojeno,pdv:t.rate,placeno:t.paid,ostalo:t.left,uplate:(pcur.uplate||[]).filter(u=>num(u.iznos)>0).map(u=>({date:u.date||"",iznos:r2(num(u.iznos)),nap:u.nap||""})),
+   lines:lines.map(l=>({vrsta:String(l.vrsta).trim(),boja:l.boja||"",duzina:l.duzina,kom:l.kom,m2:num(l.m2),jm:l.jm||"m²",cena:cn(l),iznos:lineAmt(l,t.rate,kupacOf(pcur)),...(l.sid?{sid:l.sid}:{})})),osnovica:t.b,pdvIznos:t.p,ukupno:t.t,createdAt:old?old.createdAt:now,updatedAt:now};
   if(!pcur.orderId&&pcur.segments&&pcur.segments.length){doc.segments=pcur.segments;doc.samostalan=true}
   try{await db.collection("proformas").doc(pcur.year+"_"+pcur.no).set(doc);custSync(doc);pcur._new=false;pdirty=false;$("pNo").disabled=$("pYr").disabled=true;$("pDel").classList.remove("hide");S.textContent="Sačuvano ✓";return true}
   catch(e){S.textContent="Greška pri čuvanju: "+(e.message||e.code||"nepoznata");return false}
@@ -83,7 +89,7 @@ $("pEdit").onclick=async()=>{
   const S=$("pstatus");if(!pcur||!pcur.segments)return;
   if(isProLocked(pcur)){S.textContent="Predračun je zaključan (izdata otpremnica) – stavke se ne menjaju.";return}
   if((pcur._new||pdirty)&&!(await savePro()))return;
-  const d={id:null,no:pcur.no,year:pcur.year,customer:pcur.customer,addr:pcur.addr||"",phone:pcur.phone||"",pib:pcur.pib||"",date:pcur.date,status:"u_radu",note:pcur.note||"",segments:editSegs(pcur.segments),kupac:pcur.kupac,pdv:pcur.pdv,uplate:pcur.uplate||[],lines:pcur.lines||[],createdAt:pcur.createdAt,_origId:pcur.year+"_"+pcur.no};
+  const d={id:null,no:pcur.no,year:pcur.year,customer:pcur.customer,addr:pcur.addr||"",phone:pcur.phone||"",pib:pcur.pib||"",date:pcur.date,status:"u_radu",note:pcur.note||"",segments:editSegs(pcur.segments),kupac:pcur.kupac,pdv:pcur.pdv,uplate:pcur.uplate||[],odvojeno:pcur.odvojeno,lines:pcur.lines||[],createdAt:pcur.createdAt,_origId:pcur.year+"_"+pcur.no};
   pcur=null;pdirty=false;openProDraft(d,false);
 };
 $("pMkOrd").onclick=async()=>{
