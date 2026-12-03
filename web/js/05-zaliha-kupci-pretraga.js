@@ -88,6 +88,8 @@ async function custSync(d){
 }));
 const custDocs=name=>({o:orders.filter(x=>nrm(x.customer)===nrm(name)),p:proformas.filter(x=>nrm(x.customer)===nrm(name)),t:otpr.filter(x=>nrm(x.customer)===nrm(name))});
 const proRest=q=>q.ostalo!=null?num(q.ostalo):r2(num(q.ukupno)-num(q.placeno));
+function kTab(t){["p","c","s"].forEach(k=>{$("kTab_"+k).classList.toggle("hide",k!==t);const b=document.querySelector('.ktabs [data-kt="'+k+'"]');b&&b.classList.toggle("on",k===t)})}
+document.querySelector(".ktabs").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.id==="kBack2")showKupci();else if(b.dataset.kt)kTab(b.dataset.kt)});
 function showKupci(){$("kList").classList.remove("hide");$("kDet").classList.add("hide");kcur=null;renderKupci()}
 function renderKupci(){
   const q=fold($("kSearch").value);
@@ -99,7 +101,7 @@ function openKupac(c){
   kcur=c?{...c}:{id:"",name:"",addr:"",phone:"",pib:"",email:"",_new:true};
   $("kName").value=kcur.name;$("kAddr").value=kcur.addr||"";$("kPhone").value=kcur.phone||"";$("kPib").value=kcur.pib||"";$("kMail").value=kcur.email||"";$("kOtpOdv").checked=!!kcur.otpOdv;
   $("kDel").classList.toggle("hide",!!kcur._new);$("kStatus").textContent="";
-  $("kList").classList.add("hide");$("kDet").classList.remove("hide");renderKHist();kpDirty=false;renderKPrc();window.scrollTo(0,0);
+  $("kList").classList.add("hide");$("kDet").classList.remove("hide");kTab("p");renderKHist();kpDirty=false;renderKPrc();window.scrollTo(0,0);
 }
 function renderKHist(){
   renderKOrd();
