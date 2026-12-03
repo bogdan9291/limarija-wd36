@@ -33,7 +33,7 @@ function openPro(p){
 }
 function renderPro(){
   $("phint").textContent="Cene su preuzete iz cenovnika. Prazno (crveno) polje znači da cene nema u cenovniku – upiši je ručno.";
-  $("plines").innerHTML=pcur.lines.map((l,i)=>`<tr data-i="${i}"><td>${esc(l.vrsta)}</td><td>${esc(l.boja)}</td><td>${esc(l.duzina)}</td><td>${esc(l.kom)}</td><td class="n">${fmt(num(l.m2))} ${esc(l.jm||"m²")}</td><td><input data-pc value="${esc(l.cena)}" inputmode="decimal" style="width:110px${cn(l)?"":";border-color:#c0392b"}"></td><td class="n" data-am>${money(lineAmt(l,proTot().rate,kupacOf(pcur)))}</td></tr>`).join("");
+  $("plines").innerHTML=pcur.lines.map((l,i)=>`<tr data-i="${i}"><td>${esc(l.vrsta)}</td><td>${esc(l.boja)}</td><td>${esc(l.duzina)}</td><td>${esc(l.kom)}</td><td class="n">${fmt(num(l.m2))} <select data-pj style="width:auto">${opts(UNITS,l.jm||"m²")}</select></td><td><input data-pc value="${esc(l.cena)}" inputmode="decimal" style="width:110px${cn(l)?"":";border-color:#c0392b"}"></td><td class="n" data-am>${money(lineAmt(l,proTot().rate,kupacOf(pcur)))}</td></tr>`).join("");
   proSheet();
 }
 function proSheet(){
@@ -66,6 +66,10 @@ $("pPays").addEventListener("input",e=>{
 });
 $("pPays").addEventListener("click",e=>{const b=e.target.closest("[data-px]");if(!b)return;pcur.uplate.splice(+b.closest("[data-i]").dataset.i,1);pdirty=true;renderPays();proSheet()});
 $("pPayAdd").onclick=()=>{pcur.uplate=pcur.uplate||[];const left=Math.max(0,proTot().left);pcur.uplate.push({date:new Date().toISOString().slice(0,10),iznos:left?String(left).replace(".",","):"",nap:""});pdirty=true;renderPays();proSheet()};
+$("plines").addEventListener("change",e=>{
+  if(e.target.dataset.pj===undefined)return;const tr=e.target.closest("tr"),l=pcur.lines[+tr.dataset.i];
+  l.jm=e.target.value;pdirty=true;proSheet();
+});
 $("plines").addEventListener("input",e=>{
   const tr=e.target.closest("tr");if(!tr||!("pc" in e.target.dataset))return;
   const l=pcur.lines[+tr.dataset.i];l.cena=e.target.value;pdirty=true;e.target.style.borderColor=cn(l)?"":"#c0392b";
