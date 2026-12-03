@@ -499,9 +499,10 @@ function applyGrupe(){
 const DEFU={trapez:"m²",opsiv:"m²",oluk:"metar",srafovska:"komad"};
 const TH={trapez:["Vrsta robe","Dužina (mm)","Boja","Kom."],opsiv:["Vrsta robe","Dužina (m)","RŠ (mm)","Boja","Kom."],oluk:["Vrsta robe","Dužina (m)","Jedinica","Boja","Kom."],srafovska:["Vrsta robe","Boja","Kom."]};
 const thOf=sg=>{const K=kindOf(sg.tip||"trapez");const h=(TH[K]||TH.trapez).slice();if(K==="trapez"||(K!=="opsiv"&&K!=="oluk"&&K!=="srafovska")){const its=(sg.items||[]).filter(i=>lenOf({...i,tip:sg.tip}));const mm=its.filter(i=>mLen({...i,tip:sg.tip})).length;h[1]=mm===0?"Dužina (mm)":mm===its.length?"Dužina (m)":"Dužina"}return h};
-function rowUnit(it){const t=kindOf(it.tip||"trapez");return t==="opsiv"?"m²":t==="oluk"?(it.jm==="komad"?"komad":"metar"):t==="srafovska"?unitOf(it.vrsta,"komad"):(u=>u==="m²"&&/^\s*oluk/i.test(String(it.vrsta||""))?"metar":u)(unitOf(it.vrsta))}
-const lenOf=it=>{const t=kindOf(it.tip||"trapez");return t==="opsiv"?true:t==="oluk"?it.jm!=="komad":t==="srafovska"?false:usesLen(it.vrsta)};
-const rowM2=it=>{const d=num(it.duzina),k=num(it.kom),t=kindOf(it.tip||"trapez");if(t==="opsiv")return r2(opsLm(it))*num(it.sirina)/1000*k;if(t==="oluk")return it.jm==="komad"?k:d*k;if(t==="srafovska")return k;if(!lenOf(it))return k;return mLen(it)?r2(opsLm(it))*k:m2(it.vrsta,d,k)};
+const olJm=it=>unitOf(it.vrsta,"metar")==="komad"?"komad":"metar"; // jedinicu za oluke određuje cenovnik
+function rowUnit(it){const t=kindOf(it.tip||"trapez");return t==="opsiv"?"m²":t==="oluk"?olJm(it):t==="srafovska"?unitOf(it.vrsta,"komad"):(u=>u==="m²"&&/^\s*oluk/i.test(String(it.vrsta||""))?"metar":u)(unitOf(it.vrsta))}
+const lenOf=it=>{const t=kindOf(it.tip||"trapez");return t==="opsiv"?true:t==="oluk"?olJm(it)!=="komad":t==="srafovska"?false:usesLen(it.vrsta)};
+const rowM2=it=>{const d=num(it.duzina),k=num(it.kom),t=kindOf(it.tip||"trapez");if(t==="opsiv")return r2(opsLm(it))*num(it.sirina)/1000*k;if(t==="oluk")return olJm(it)==="komad"?k:d*k;if(t==="srafovska")return k;if(!lenOf(it))return k;return mLen(it)?r2(opsLm(it))*k:m2(it.vrsta,d,k)};
 const qtyTxt=it=>{const q=rowM2(it),u=rowUnit(it);return((u==="komad"||u==="set")&&Number.isInteger(q)?String(q):fmt(q))+" "+u};
 const cntK=a=>a.filter(i=>i.jm!=="sat"&&i.jm!=="km").reduce((s,i)=>s+i.kom,0),sumM=a=>Math.round(a.filter(i=>i.jm==="m²").reduce((s,i)=>s+i.m2,0)*100)/100;
 function vl(c,t){const g=t||"trapez",s=new Set(),a=[];prices.filter(p=>(p.grupa||"trapez")===g).map(p=>String(p.naziv).trim()).forEach(x=>{const k=x.toLowerCase();if(x&&!s.has(k)){s.add(k);a.push(x)}});return a.sort((x,y)=>x.localeCompare(y))}
@@ -517,7 +518,7 @@ function cells(it,tip){
   const k=`<td><input data-f="kom" inputmode="decimal" value="${esc(it.kom)}" style="width:80px"></td>`;
   if(K==="srafovska")return v+`<td><select data-f="boja">${bopts(["",...BOJE],it.boja||"")}</select></td>`+k;
   if(K==="opsiv")return v+d+`<td><input data-f="sirina" inputmode="numeric" value="${esc(it.sirina||"")}" style="width:110px"></td>`+b+k;
-  if(K==="oluk")return v+d+`<td><select data-f="jm">${opts(["metar","komad"],it.jm==="komad"?"komad":"metar")}</select></td>`+b+k;
+  if(K==="oluk")return v+d+`<td>${olJm(it)}</td>`+b+k;
   return v+d+b+k;
 }
 const newSid=()=>"g"+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
@@ -548,7 +549,7 @@ function renderSheet(){
     const rows=its.map((it,i)=>{
       if(K==="srafovska")return `<tr><td>${i+1}.</td><td>${esc(it.vrsta)}</td><td>${bj(it.boja)}</td><td>${esc(it.kom)}</td><td>${qtyTxt(it)}</td></tr>`;
       const dv=lenOf(it)?(mLen(it)&&K!=="oluk"?(num(it.duzina)?mTxt(opsLm(it)):""):esc(it.duzina)):"–";
-      const ex=K==="opsiv"?`<td>${esc(it.sirina)}</td>`:K==="oluk"?`<td>${it.jm==="komad"?"komad":"metar"}</td>`:"";
+      const ex=K==="opsiv"?`<td>${esc(it.sirina)}</td>`:K==="oluk"?`<td>${olJm(it)}</td>`:"";
       return `<tr><td>${i+1}.</td><td>${esc(it.vrsta)}</td><td>${dv}</td>${ex}<td>${bj(it.boja)}</td><td>${esc(it.kom)}</td><td>${qtyTxt(it)}</td></tr>`}).join("");
     const cg=K==="srafovska"?CG4:(K==="opsiv"||K==="oluk")?CG7:CG;
     return `<div class="sg"><div class="st">${TIPOVI[tip]}</div><table>${cg}<thead><tr><th>#</th>${thOf(sg).map(h=>`<th>${h}</th>`).join("")}<th>Ukupno</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td colspan="${n-2}" style="text-align:right">${multi?"Zbir:":"UKUPNO:"}</td><td>${st.k}</td><td>${st.m?fmt(st.m)+" m²":"–"}</td></tr></tfoot></table></div>`}).join("");
