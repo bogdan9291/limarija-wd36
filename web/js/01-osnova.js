@@ -19,7 +19,7 @@ const fmtDate=s=>{if(!s)return"";const[y,m,d]=s.split("-");return d+"."+m+"."+y+
 const m2=(v,d,k)=>(/tr\s*-?\s*18(?!\d)/i.test(String(v||""))?d*1.1*k:d*k)/1000;
 
 let db=null,orders=[],cur=null,dirty=false;
-function blank(l,tip){tip=tip||"trapez";const def="";return{tip,vrsta:(l&&l.tip===tip&&l.vrsta)||def,duzina:"",sirina:"",jm:"metar",boja:kindOf(tip)==="srafovska"?((l&&l.tip===tip&&l.boja)||""):((l&&l.tip===tip)?(l.boja||""):((l&&l.boja)||defBoja())),kom:""}}
+function blank(l,tip){tip=tip||"trapez";const def="";return{tip,vrsta:(l&&l.tip===tip&&l.vrsta)||def,duzina:"",sirina:"",boja:kindOf(tip)==="srafovska"?((l&&l.tip===tip&&l.boja)||""):((l&&l.tip===tip)?(l.boja||""):((l&&l.boja)||defBoja())),kom:""}}
 
 function newOrder(){
   const y=new Date().getFullYear();
