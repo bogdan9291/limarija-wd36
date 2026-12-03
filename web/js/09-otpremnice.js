@@ -1,7 +1,7 @@
 /* ---------- otpremnice ---------- */
 const today=()=>new Date().toISOString().slice(0,10);
 function nextOtp(y){const n=otpr.filter(p=>p.year===y).map(p=>p.no);return(n.length?Math.max(...n):0)+1}
-const dzTxt=(d,jm)=>{const n=num(d);if(!n)return"";return n+(jm==="metar"?" m":jm==="m²"?" mm":"")};
+const dzTxt=(d,jm)=>{const n=num(d);if(!n)return"";if(/\sm$/.test(String(d)))return String(d);if(jm==="metar"&&n>=50)return mTxt(n/1000)+" m";return n+(jm==="metar"?" m":jm==="m²"?" mm":"")};
 const qf=(q,jm)=>((jm==="komad"||jm==="set")&&Number.isInteger(q)?String(q):fmt(q))+" "+(jm||"m²");
 function aggLines(raw,wp,sep){ // sep: grupe iz naloga se ne spajaju čak ni kad imaju istu vrstu i boju (stavke u istoj grupi se i dalje sabiraju)
   const m=new Map();
@@ -13,7 +13,7 @@ const orderItems=o=>(o.items&&o.items.length)?o.items:(o.segments||[]).flatMap(s
 function ordSegs(o){
   const segs=(o.segments&&o.segments.length)?o.segments:[{tip:"trapez",items:o.items||[]}];
   return segs.map((sg,si)=>{const tip=sg.tip||"trapez";
-    const base=aggLines((sg.items||[]).filter(i=>i&&String(i.vrsta||"").trim()).map(i=>{const q=Number.isFinite(Number(i.m2))&&i.m2!==""&&i.m2!=null?num(i.m2):r2(rowM2({...i,tip:i.tip||tip}));return{vrsta:i.vrsta+(kindOf(i.tip||tip)==="opsiv"&&i.sirina?" (RŠ "+i.sirina+" mm)":""),duzina:kindOf(i.tip||tip)==="opsiv"?(num(i.duzina)?mTxt(opsLm(i))+" m":""):dzTxt(i.duzina,i.jm),boja:i.boja||"",kom:i.kom,kolicina:q,jm:i.jm||rowUnit({...i,tip:i.tip||tip})}}));
+    const base=aggLines((sg.items||[]).filter(i=>i&&String(i.vrsta||"").trim()).map(i=>{const q=Number.isFinite(Number(i.m2))&&i.m2!==""&&i.m2!=null?num(i.m2):r2(rowM2({...i,tip:i.tip||tip}));return{vrsta:i.vrsta+(kindOf(i.tip||tip)==="opsiv"&&i.sirina?" (RŠ "+i.sirina+" mm)":""),duzina:mLen({...i,tip:i.tip||tip})?(num(i.duzina)?mTxt(lenM({...i,tip:i.tip||tip}))+" m":""):dzTxt(i.duzina,i.jm),boja:i.boja||"",kom:i.kom,kolicina:q,jm:i.jm||rowUnit({...i,tip:i.tip||tip})}}));
     return{sid:sg.sid||"s"+si,tip,title:TIPOVI[tip]||sg.title||"Grupa",prod:sg.status||(o.status==="u_radu"?"u_radu":"zavrsen"),base}});
 }
 const orderBase=o=>ordSegs(o).flatMap(g=>g.base);
@@ -163,6 +163,13 @@ $("oSep").addEventListener("change",()=>{ocur.odvojeno=$("oSep").checked;ocur._s
 $("olines").addEventListener("input",e=>{
   const tr=e.target.closest("tr"),f=e.target.dataset.of;if(!tr||!f)return;
   ocur.lines[+tr.dataset.i][f]=e.target.value;odirty=true;if(f==="cena")e.target.style.borderColor=num(e.target.value)>0?"":"#c0392b";oSheet();
+});
+// kad se ukuca/izabere stavka iz cenovnika, jedinica mere se podešava po cenovniku (ako je korisnik nije ručno menjao)
+$("olines").addEventListener("change",e=>{
+  const tr=e.target.closest("tr"),f=e.target.dataset.of;if(!tr||!f)return;const l=ocur.lines[+tr.dataset.i];
+  if(f==="jm"){l._jmSet=true;return}
+  if(f==="vrsta"&&!l._jmSet){const k=String(l.vrsta).trim().toLowerCase(),p=prices.find(x=>String(x.naziv).trim().toLowerCase()===k);
+    if(p&&p.jm&&l.jm!==p.jm){l.jm=p.jm;const sel=tr.querySelector('[data-of="jm"]');if(sel)sel.value=p.jm;odirty=true;oSheet()}}
 });
 $("olines").addEventListener("click",e=>{
   if(e.target.dataset.odel===undefined)return;

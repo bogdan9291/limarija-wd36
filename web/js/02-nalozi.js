@@ -43,8 +43,11 @@ const usesLen=v=>{const u=unitOf(v);return u==="m²"||u==="metar"};
 const num=x=>{x=String(x);if(x.includes(","))x=x.replace(/\./g,"").replace(",",".");return parseFloat(x)||0};
 // Opšiv: dužina se unosi u METRIMA (zaokružuje se na 2 decimale). Stari nalozi su čuvali milimetre (>= 50), pa se oni pretvaraju.
 const opsLm=it=>{const d=num(it.duzina);return it.um==="m"||d<50?d:d/1000};
+// Dužina u metrima: opšiv, oluci, i sve stavke kojima je u cenovniku jedinica „metar“ (ili im naziv počinje sa „Oluk“)
+const mLen=it=>{const t=kindOf(it.tip||"trapez");if(t==="opsiv"||t==="oluk")return true;if(t==="srafovska")return false;return unitOf(it.vrsta)==="metar"||/^\s*oluk/i.test(String(it.vrsta||""))};
+const lenM=it=>kindOf(it.tip||"trapez")==="oluk"?num(it.duzina):opsLm(it);
 const mTxt=d=>(Math.round((+d||0)*100)/100).toFixed(2).replace(".",",");
-const dLine=it=>kindOf(it.tip||"trapez")==="opsiv"?(num(it.duzina)?mTxt(opsLm(it))+" m":""):it.duzina;
+const dLine=it=>mLen(it)?(num(it.duzina)?mTxt(lenM(it))+" m":""):it.duzina;
 const BASE_T={trapez:"Trapezni lim",opsiv:"Opšiv",oluk:"Oluk",srafovska:"Šrafovska roba"};
 const TIPOVI={...BASE_T};
 const kindOf=t=>BASE_T[t]?t:((SET&&SET.gKind&&SET.gKind[t])||"trapez");
@@ -57,9 +60,11 @@ function applyGrupe(){
 }
 const DEFU={trapez:"m²",opsiv:"m²",oluk:"metar",srafovska:"komad"};
 const TH={trapez:["Vrsta robe","Dužina (mm)","Boja","Kom."],opsiv:["Vrsta robe","Dužina (m)","RŠ (mm)","Boja","Kom."],oluk:["Vrsta robe","Dužina (m)","Jedinica","Boja","Kom."],srafovska:["Vrsta robe","Boja","Kom."]};
-function rowUnit(it){const t=kindOf(it.tip||"trapez");return t==="opsiv"?"m²":t==="oluk"?(it.jm==="komad"?"komad":"metar"):t==="srafovska"?unitOf(it.vrsta,"komad"):unitOf(it.vrsta)}
-const lenOf=it=>{const t=kindOf(it.tip||"trapez");return t==="opsiv"?true:t==="oluk"?it.jm!=="komad":t==="srafovska"?false:usesLen(it.vrsta)};
-const rowM2=it=>{const d=num(it.duzina),k=num(it.kom),t=kindOf(it.tip||"trapez");if(t==="opsiv")return r2(opsLm(it))*num(it.sirina)/1000*k;if(t==="oluk")return it.jm==="komad"?k:d*k;if(t==="srafovska")return k;return usesLen(it.vrsta)?m2(it.vrsta,d,k):k};
+const thOf=sg=>{const K=kindOf(sg.tip||"trapez");const h=(TH[K]||TH.trapez).slice();if(K==="trapez"||(K!=="opsiv"&&K!=="oluk"&&K!=="srafovska")){const its=(sg.items||[]).filter(i=>lenOf({...i,tip:sg.tip}));const mm=its.filter(i=>mLen({...i,tip:sg.tip})).length;h[1]=mm===0?"Dužina (mm)":mm===its.length?"Dužina (m)":"Dužina"}return h};
+const olJm=it=>unitOf(it.vrsta,"metar")==="komad"?"komad":"metar"; // jedinicu za oluke određuje cenovnik
+function rowUnit(it){const t=kindOf(it.tip||"trapez");return t==="opsiv"?"m²":t==="oluk"?olJm(it):t==="srafovska"?unitOf(it.vrsta,"komad"):(u=>u==="m²"&&/^\s*oluk/i.test(String(it.vrsta||""))?"metar":u)(unitOf(it.vrsta))}
+const lenOf=it=>{const t=kindOf(it.tip||"trapez");return t==="opsiv"?true:t==="oluk"?olJm(it)!=="komad":t==="srafovska"?false:usesLen(it.vrsta)};
+const rowM2=it=>{const d=num(it.duzina),k=num(it.kom),t=kindOf(it.tip||"trapez");if(t==="opsiv")return r2(opsLm(it))*num(it.sirina)/1000*k;if(t==="oluk")return olJm(it)==="komad"?k:d*k;if(t==="srafovska")return k;if(!lenOf(it))return k;return mLen(it)?r2(opsLm(it))*k:m2(it.vrsta,d,k)};
 const qtyTxt=it=>{const q=rowM2(it),u=rowUnit(it);return((u==="komad"||u==="set")&&Number.isInteger(q)?String(q):fmt(q))+" "+u};
 const cntK=a=>a.filter(i=>i.jm!=="sat"&&i.jm!=="km").reduce((s,i)=>s+i.kom,0),sumM=a=>Math.round(a.filter(i=>i.jm==="m²").reduce((s,i)=>s+i.m2,0)*100)/100;
 function vl(c,t){const g=t||"trapez",s=new Set(),a=[];prices.filter(p=>(p.grupa||"trapez")===g).map(p=>String(p.naziv).trim()).forEach(x=>{const k=x.toLowerCase();if(x&&!s.has(k)){s.add(k);a.push(x)}});return a.sort((x,y)=>x.localeCompare(y))}
@@ -70,12 +75,12 @@ function cells(it,tip){
   const K=kindOf(tip);
   const L=vl("",tip),legacy=!!it.vrsta&&!L.some(x=>x.toLowerCase()===String(it.vrsta).trim().toLowerCase()),all=legacy?[it.vrsta,...L]:L;
   const v=`<td><select data-f="vrsta">${all.length?opts(all,it.vrsta):'<option value="">Nema stavki u cenovniku</option>'}</select>${legacy?'<div style="font-size:11px;color:#c0392b">nije u cenovniku</div>':""}</td>`;
-  const d=`<td><input data-f="duzina" inputmode="${K==="oluk"||K==="opsiv"?"decimal":"numeric"}" value="${esc(it.duzina||"")}" style="width:100px"${lenOf(it)?"":" disabled"}></td>`;
+  const d=`<td><input data-f="duzina" inputmode="${mLen(it)?"decimal":"numeric"}" placeholder="${mLen(it)?"m":"mm"}" value="${esc(it.duzina||"")}" style="width:100px"${lenOf(it)?"":" disabled"}></td>`;
   const b=`<td><select data-f="boja">${bopts(["",...BOJE],it.boja||"")}</select></td>`;
   const k=`<td><input data-f="kom" inputmode="decimal" value="${esc(it.kom)}" style="width:80px"></td>`;
   if(K==="srafovska")return v+`<td><select data-f="boja">${bopts(["",...BOJE],it.boja||"")}</select></td>`+k;
   if(K==="opsiv")return v+d+`<td><input data-f="sirina" inputmode="numeric" value="${esc(it.sirina||"")}" style="width:110px"></td>`+b+k;
-  if(K==="oluk")return v+d+`<td><select data-f="jm">${opts(["metar","komad"],it.jm==="komad"?"komad":"metar")}</select></td>`+b+k;
+  if(K==="oluk")return v+d+`<td>${olJm(it)}</td>`+b+k;
   return v+d+b+k;
 }
 const newSid=()=>"g"+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
@@ -87,10 +92,10 @@ function updSegBadges(){
 }
 function renderItems(){
   cur.segments.forEach(sg=>{if(!sg.sid)sg.sid=newSid();if(!sg.status)sg.status=cur.status==="u_radu"?"u_radu":"zavrsen"});
-  cur.segments.forEach(sg=>{sg.tip=sg.tip||"trapez";sg.items.forEach(i=>{i.tip=sg.tip;if(!i.vrsta){const L=vl("",sg.tip);if(L.length)i.vrsta=L[0]}if(i.boja===undefined&&kindOf(sg.tip)!=="srafovska")i.boja=defBoja();if(kindOf(sg.tip)==="opsiv"&&i.um!=="m"){const d=num(i.duzina);if(d>=50)i.duzina=mTxt(d/1000);i.um="m"}})});
+  cur.segments.forEach(sg=>{sg.tip=sg.tip||"trapez";sg.items.forEach(i=>{i.tip=sg.tip;if(!i.vrsta){const L=vl("",sg.tip);if(L.length)i.vrsta=L[0]}if(i.boja===undefined&&kindOf(sg.tip)!=="srafovska")i.boja=defBoja();if(mLen(i)&&kindOf(sg.tip)!=="oluk"&&i.um!=="m"){const d=num(i.duzina);if(d>=50)i.duzina=mTxt(d/1000);i.um="m"}})});
   $("segs").innerHTML=cur.segments.map((sg,si)=>{const t=segTot(sg),tip=sg.tip;return `<div class="seg" data-s="${si}">
    <div class="row" style="margin-bottom:6px;align-items:flex-end"><span class="dh" data-drag="seg" title="Prevuci grupu za promenu redosleda" style="font-size:22px;padding-bottom:8px">⠿</span><div style="flex:1;min-width:160px"><label>Vrsta grupe</label><select data-st="1" style="font-weight:600">${Object.keys(TIPOVI).map(k=>`<option value="${k}"${k===tip?" selected":""}>${TIPOVI[k]}</option>`).join("")}</select></div><div class="gstw" style="width:150px"><label>Status grupe</label><select data-gst><option value="u_radu"${sg.status!=="zavrsen"?" selected":""}>U radu</option><option value="zavrsen"${sg.status==="zavrsen"?" selected":""}>Završena</option></select></div><span class="tag segbadge" data-sb="${sg.sid}"></span><button class="d" data-delseg${cur.segments.length<2?" disabled":""}>Ukloni grupu</button></div>
-   <div class="sc"><table><thead><tr><th>#</th>${(TH[kindOf(tip)]||TH.trapez).map(h=>`<th>${h}</th>`).join("")}<th class="n">Ukupno</th><th></th></tr></thead><tbody>`+
+   <div class="sc"><table><thead><tr><th>#</th>${thOf(sg).map(h=>`<th>${h}</th>`).join("")}<th class="n">Ukupno</th><th></th></tr></thead><tbody>`+
    sg.items.map((it,i)=>`<tr data-i="${i}"><td style="white-space:nowrap"><span class="dh" data-drag="row" title="Prevuci za promenu redosleda">⠿</span>${i+1}.</td>${cells(it,tip)}<td class="n" data-m2>${qtyTxt(it)}</td><td><button class="d" data-del title="Ukloni stavku">✕</button></td></tr>`).join("")+
    `</tbody><tfoot><tr><td colspan="${(TH[kindOf(tip)]||TH.trapez).length}" class="n"><b>Zbir grupe:</b></td><td data-sk><b>${t.k}</b></td><td class="n" data-sm><b>${t.m?fmt(t.m)+" m²":"–"}</b></td><td></td></tr></tfoot></table></div>
    <div class="row" style="margin-top:8px"><button data-add>+ Dodaj stavku</button></div></div>`}).join("");
@@ -105,11 +110,11 @@ function renderSheet(){
     const st=segTot(sg),n=(TH[kindOf(tip)]||TH.trapez).length+2;
     const rows=its.map((it,i)=>{
       if(K==="srafovska")return `<tr><td>${i+1}.</td><td>${esc(it.vrsta)}</td><td>${bj(it.boja)}</td><td>${esc(it.kom)}</td><td>${qtyTxt(it)}</td></tr>`;
-      const dv=lenOf(it)?(K==="opsiv"?(num(it.duzina)?mTxt(opsLm(it)):""):esc(it.duzina)):"–";
-      const ex=K==="opsiv"?`<td>${esc(it.sirina)}</td>`:K==="oluk"?`<td>${it.jm==="komad"?"komad":"metar"}</td>`:"";
+      const dv=lenOf(it)?(mLen(it)&&K!=="oluk"?(num(it.duzina)?mTxt(opsLm(it)):""):esc(it.duzina)):"–";
+      const ex=K==="opsiv"?`<td>${esc(it.sirina)}</td>`:K==="oluk"?`<td>${olJm(it)}</td>`:"";
       return `<tr><td>${i+1}.</td><td>${esc(it.vrsta)}</td><td>${dv}</td>${ex}<td>${bj(it.boja)}</td><td>${esc(it.kom)}</td><td>${qtyTxt(it)}</td></tr>`}).join("");
     const cg=K==="srafovska"?CG4:(K==="opsiv"||K==="oluk")?CG7:CG;
-    return `<div class="sg"><div class="st">${TIPOVI[tip]}</div><table>${cg}<thead><tr><th>#</th>${(TH[kindOf(tip)]||TH.trapez).map(h=>`<th>${h}</th>`).join("")}<th>Ukupno</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td colspan="${n-2}" style="text-align:right">${multi?"Zbir:":"UKUPNO:"}</td><td>${st.k}</td><td>${st.m?fmt(st.m)+" m²":"–"}</td></tr></tfoot></table></div>`}).join("");
+    return `<div class="sg"><div class="st">${TIPOVI[tip]}</div><table>${cg}<thead><tr><th>#</th>${thOf(sg).map(h=>`<th>${h}</th>`).join("")}<th>Ukupno</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td colspan="${n-2}" style="text-align:right">${multi?"Zbir:":"UKUPNO:"}</td><td>${st.k}</td><td>${st.m?fmt(st.m)+" m²":"–"}</td></tr></tfoot></table></div>`}).join("");
   $("sheet").innerHTML=wf(`<div class="bn"><div><h2>Limarija WD-36</h2><div class="ad"><b>Miloš Spasić PR Kovačka radionica WD-36</b><br>Lole Ribara 40, 25250 Odžaci<br>PIB: 110029026 · MB: 64594940<br>Tekući račun: 325-9500600059441-13</div></div></div><div class="bd">
   <div class="hd"><div style="flex:2"><span>Radni nalog</span><b class="no">${esc(cur.no)}/${esc(cur.year)}</b><span style="margin-top:10px">Datum</span><b>${fmtDate(cur.date)}</b></div><div style="flex:3"><span>Kupac</span><b>${esc(cur.customer)}</b>${custLine(cur.addr,cur.phone,cur.pib)}</div></div>
   ${parts}
@@ -167,7 +172,7 @@ $("fSt").addEventListener("input",()=>{if(!cur)return;const v=$("fSt").value;cur
 $("btnSeg").onclick=()=>{const l=cur.segments[cur.segments.length-1];cur.segments.push({tip:"trapez",items:[blank(l.items[l.items.length-1],"trapez")]});dirty=true;renderItems()};
 $("segs").addEventListener("change",e=>{
   const seg=e.target.closest(".seg");if(!seg||e.target.dataset.f!=="duzina")return;const sg=cur.segments[+seg.dataset.s];
-  if(kindOf(sg.tip)!=="opsiv")return;const it=sg.items[+e.target.closest("tr[data-i]").dataset.i],v=num(e.target.value);
+  const it=sg.items[+e.target.closest("tr[data-i]").dataset.i];if(!mLen(it)||kindOf(sg.tip)==="oluk")return;const v=num(e.target.value);
   const t=v>0?mTxt(v):"";it.um="m";e.target.value=t;e.target.dispatchEvent(new Event("input",{bubbles:true}));
 });
 $("segs").addEventListener("input",async e=>{
@@ -179,7 +184,10 @@ $("segs").addEventListener("input",async e=>{
     sg.tip=nt;sg.items=[blank(null,nt)];dirty=true;renderItems();return;
   }
   const tr=e.target.closest("tr[data-i]");if(!tr||!e.target.dataset.f)return;dirty=true;
-  const it=sg.items[+tr.dataset.i],f=e.target.dataset.f;it[f]=e.target.value;
+  const it=sg.items[+tr.dataset.i],f=e.target.dataset.f;const wasM=mLen(it),oldM=lenM(it);it[f]=e.target.value;
+  if(f==="vrsta"&&kindOf(sg.tip)!=="oluk"&&kindOf(sg.tip)!=="opsiv"){const nowM=mLen(it);
+    if(wasM&&!nowM){it.duzina=num(it.duzina)?String(Math.round(oldM*1000)):"";delete it.um}
+    else if(!wasM&&nowM){const d=num(it.duzina);it.duzina=d?mTxt(d>=50?d/1000:d):"";it.um="m"}}
   if(f==="vrsta"||f==="jm"){renderItems();return}
   tr.querySelector("[data-m2]").textContent=qtyTxt(it);
   const t=segTot(sg);seg.querySelector("[data-sk]").innerHTML="<b>"+t.k+"</b>";seg.querySelector("[data-sm]").innerHTML="<b>"+(t.m?fmt(t.m)+" m²":"–")+"</b>";
@@ -219,7 +227,7 @@ $("segs").addEventListener("click",async e=>{
 });
 
 function mkSegments(){return cur.segments.map(sg=>{
-    const items=sg.items.filter(it=>it.vrsta&&(num(it.kom)>0)&&(lenOf(it)?num(it.duzina)>0:true)&&(kindOf(sg.tip)!=="opsiv"||num(it.sirina)>0)).map(it=>({vrsta:it.vrsta,tip:sg.tip,duzina:kindOf(sg.tip)==="opsiv"?r2(opsLm(it)):num(it.duzina),...(kindOf(sg.tip)==="opsiv"?{um:"m"}:{}),sirina:num(it.sirina),boja:it.boja||"",kom:num(it.kom),jm:rowUnit(it),m2:r2(rowM2(it))}));
+    const items=sg.items.filter(it=>it.vrsta&&(num(it.kom)>0)&&(lenOf(it)?num(it.duzina)>0:true)&&(kindOf(sg.tip)!=="opsiv"||num(it.sirina)>0)).map(it=>({vrsta:it.vrsta,tip:sg.tip,duzina:mLen(it)&&kindOf(sg.tip)!=="oluk"?r2(opsLm(it)):num(it.duzina),...(mLen(it)&&kindOf(sg.tip)!=="oluk"?{um:"m"}:{}),sirina:num(it.sirina),boja:it.boja||"",kom:num(it.kom),jm:rowUnit(it),m2:r2(rowM2(it))}));
     return{tip:sg.tip,title:TIPOVI[sg.tip],sid:sg.sid||newSid(),status:sg.status||"u_radu",items,totalKom:cntK(items),totalM2:sumM(items)};
   }).filter(sg=>sg.items.length)}
 async function save(){
