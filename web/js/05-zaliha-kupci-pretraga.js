@@ -102,11 +102,11 @@ function openKupac(c){
   $("kList").classList.add("hide");$("kDet").classList.remove("hide");renderKHist();kpDirty=false;renderKPrc();window.scrollTo(0,0);
 }
 function renderKHist(){
+  renderKOrd();
   if(kcur._new){$("kHist").innerHTML='<div class="msg">Istorija će se pojaviti nakon prvog dokumenta.</div>';return}
   const d=custDocs(kcur.name),m2=r2(d.o.reduce((t,x)=>t+num(x.totalM2),0)),fak=r2(d.p.reduce((t,x)=>t+num(x.ukupno),0)),debt=r2(d.p.reduce((t,x)=>t+Math.max(0,proRest(x)),0));
   const tb=(arr,fn)=>arr.length?`<div class="sc"><table><tbody>${arr.map(fn).join("")}</tbody></table></div>`:'<div class="more">Nema.</div>';
   $("kHist").innerHTML=`<div class="grid"><div class="kpi"><span>Radnih naloga</span><b>${d.o.length}</b></div><div class="kpi"><span>Ukupno proizvedeno</span><b>${fmt(m2)} m²</b></div><div class="kpi"><span>Fakturisano (sa PDV)</span><b>${money(fak)}</b></div><div class="kpi"><span>Dug</span><b${debt>0?' style="color:#c0392b"':""}>${money(debt)}</b></div></div>
-  <div class="hs">Radni nalozi</div>${tb(d.o.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))),o=>`<tr class="cl" data-ko="${esc(oid(o))}"><td>${o.no}/${o.year}</td><td>${fmtDate(o.date)}</td><td class="n">${fmt(o.totalM2)} m²</td><td>${({u_radu:"U radu",zavrsen:"Završen",isporucen:"Isporučen"})[o.status]||""}</td></tr>`)}
   <div class="hs">Predračuni</div>${tb(d.p.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))),q=>`<tr class="cl" data-kp="${q.year}_${q.no}"><td>${q.no}/${q.year}</td><td>${fmtDate(q.date)}</td><td class="n">${money(q.ukupno)}</td><td class="n">${proRest(q)>0.005?"Ostalo "+money(proRest(q)):"Plaćeno"}</td></tr>`)}
   <div class="hs">Otpremnice</div>${tb(d.t.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))),t=>`<tr class="cl" data-kt="${t.year}_${t.no}"><td>${t.no}/${t.year}</td><td>${fmtDate(t.date)}</td><td>${esc(t.izvor||"")}</td></tr>`)}`;
 }
