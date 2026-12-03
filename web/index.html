@@ -80,6 +80,8 @@
    <div class="msg" id="kEmpty"></div>
   </div>
   <div id="kDet" class="hide">
+   <div class="ktabs"><button id="kBack2" class="kb">← Lista kupaca</button><button data-kt="p" class="on">Podaci</button><button data-kt="c">Cenovnik</button><button data-kt="s">Statistika</button></div>
+   <div id="kTab_p">
    <div class="card">
     <div class="cols"><div>
      <div class="stl">Podaci o kupcu</div>
@@ -92,9 +94,10 @@
     <div style="margin:4px 0 14px"><label style="display:flex;gap:8px;align-items:flex-start;text-transform:none;letter-spacing:0;font-size:13px;color:inherit"><input type="checkbox" id="kOtpOdv" style="width:auto;margin-top:2px">Ne sabiraj grupe sa istom vrstom i bojom</label></div>
     <div class="row bar" style="margin-bottom:0"><button class="p" id="kSave">Sačuvaj</button><button id="kBack">← Lista kupaca</button><button class="d" id="kDel">Obriši</button><span id="kStatus" style="color:var(--mu);font-size:13px"></span></div>
    </div>
-   <div class="card" id="kPrc"></div>
-   <div class="card" id="kOrd"></div>
-   <div class="card" id="kHist"></div>
+   </div>
+   <div id="kTab_c" class="hide"><div class="card" id="kPrc"></div></div>
+   <div id="kTab_s" class="hide"><div class="card" id="kOrd"></div>
+   <div class="card" id="kHist"></div></div>
   </div>
  </div>
 
