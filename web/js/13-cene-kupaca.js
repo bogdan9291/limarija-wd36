@@ -15,7 +15,7 @@ function renderKPrc(){
   const own=c.cene&&Object.keys(c.cene).length,src=c.cenaOd?customers.find(x=>x.id===c.cenaOd):null,gs=Object.keys(TIPOVI);
   const opts=customers.filter(x=>x.id!==c.id&&x.cene&&Object.keys(x.cene).length).sort((a,b)=>String(a.name).localeCompare(String(b.name),"sr-Latn"));
   const pick=opts.length?`<div class="row" style="align-items:flex-end;margin-top:12px;padding-top:12px;border-top:1px solid var(--bd,#e3e5ea)"><div style="width:280px"><label>Cenovnik drugog kupca</label><select id="kpSrc">${opts.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}</select></div><button id="kpCp" title="Pravi nezavisnu kopiju njegovog cenovnika">Kopiraj</button><button id="kpLn" title="Oba kupca koriste isti cenovnik; izmena važi za oba">Koristi isti cenovnik</button></div>`:"";
-  const msg=`<span id="kpMsg" style="font-size:13px;font-weight:600;color:${kpDirty?"var(--rd,#c0392b)":"var(--mu)"}">${kpDirty?"Nesačuvane izmene – klikni „Sačuvaj“ gore.":""}</span>`;
+  const msg=`<span class="row" style="gap:10px;align-items:center;margin:0"><span id="kpMsg" style="font-size:13px;font-weight:600;color:${kpDirty?"var(--rd,#c0392b)":"var(--mu)"}">${kpDirty?"Nesačuvane izmene – klikni „Sačuvaj“.":""}</span><button class="p" id="kpSave">Sačuvaj</button></span>`;
   if(c.cenaOd){
     box.innerHTML=`<div class="row" style="justify-content:space-between;margin-bottom:8px"><div class="stl" style="margin:0">Cenovnik kupca <span class="tag zavrsen">deljen</span></div>${msg}</div>
     <div style="font-size:13px;margin-bottom:10px">${src&&src.cene?`Koristi isti cenovnik kao <b>${esc(src.name)}</b>. Kad se njegov cenovnik promeni, menja se i ovde. Za izmene otvori tog kupca, ili napravi kopiju pa menjaj samo ovde.`:`<span style="color:var(--rd,#c0392b)">Kupac čiji se cenovnik koristi više ne postoji ili nema poseban cenovnik – važi standardni cenovnik.</span>`}</div>
@@ -27,7 +27,7 @@ function renderKPrc(){
   <div class="row" style="align-items:flex-end;margin-bottom:10px"><div style="width:120px"><label>Rabat (%)</label><input id="kpR" inputmode="decimal" placeholder="npr. 8"></div><div style="width:200px"><label>Primeni na</label><select id="kpG"><option value="">Sve grupe</option>${gs.map(k=>`<option value="${k}">${esc(TIPOVI[k])}</option>`).join("")}</select></div><button class="p" id="kpAp">Primeni rabat</button><button id="kpStd">Vrati standardni cenovnik</button></div>
   ${kpTable(c.cene,false)}${pick}`;
 }
-function kpMark(){kpDirty=true;const m=$("kpMsg");if(m){m.textContent="Nesačuvane izmene – klikni „Sačuvaj“ gore.";m.style.color="var(--rd,#c0392b)"}}
+function kpMark(){kpDirty=true;const m=$("kpMsg");if(m){m.textContent="Nesačuvane izmene – klikni „Sačuvaj“.";m.style.color="var(--rd,#c0392b)"}}
 function kpSet(tr,cena){ // upiše cenu u red (i u kupca), osveži polja
   const p=prices.find(x=>x.id===tr.dataset.pid);if(!p)return;kcur.cene=kcur.cene||{};
   if(cena>0)kcur.cene[p.id]=cena;else delete kcur.cene[p.id];
@@ -52,4 +52,11 @@ $("kPrc").addEventListener("input",e=>{
   if(e.target.dataset.kc!==undefined){const v=num(e.target.value);if(v>0)kcur.cene[p.id]=v;else delete kcur.cene[p.id];tr.querySelector("[data-kr]").value=kpTxt(kpPct(p.vele,v));kpMark()}
   else if(e.target.dataset.kr!==undefined){const r=num(e.target.value);if(e.target.value.trim()===""){delete kcur.cene[p.id];tr.querySelector("[data-kc]").value="";kpMark();return}
     if(r>=0&&r<100){const v=Math.round(num(p.vele)*(100-r))/100;kcur.cene[p.id]=v;tr.querySelector("[data-kc]").value=kpTxt(v);kpMark()}}
+});
+
+/* dugme „Sačuvaj“ i u tabu Cenovnik (čuva celog kupca, isto kao u tabu Podaci) */
+$("kPrc").addEventListener("click",async e=>{
+  if(!e.target.closest("#kpSave"))return;
+  $("kStatus").textContent="";await $("kSave").onclick();
+  const m=$("kpMsg"),t=$("kStatus").textContent;if(m){m.textContent=t;m.style.color=/^Sačuvano/.test(t)?"var(--mu)":"var(--rd,#c0392b)"}
 });
